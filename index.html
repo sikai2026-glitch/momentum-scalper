@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101722">
+  <meta name="description" content="Momentum Scalper - Binance USDⓈ-M 永续合约短线交易辅助工具">
+  <title>Momentum Scalper</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">MS</div>
+        <div>
+          <div class="brand-name">Momentum Scalper</div>
+          <div class="brand-sub">BINANCE USDⓈ-M · TRADING ASSISTANT</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="connectionStatus" class="status-pill status-idle"><i></i> 未连接</span>
+        <button id="refreshBtn" class="btn btn-primary">刷新行情</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="intro-row">
+        <div>
+          <div class="eyebrow">MARKET SCANNER / EMA20 PULLBACK</div>
+          <h1>寻找短线动量机会</h1>
+          <p class="muted">扫描活跃合约，判断趋势与回调状态。所有信号仅供研究，不会自动下单。</p>
+        </div>
+        <div class="updated-box">
+          <span class="muted tiny">最近更新</span>
+          <strong id="lastUpdated">—</strong>
+          <span id="dataSource" class="tiny muted">Binance USDⓈ-M 公共行情</span>
+        </div>
+      </section>
+
+      <section class="stat-grid">
+        <article class="stat-card"><span>合格候选</span><strong id="qualifiedCount">—</strong><small>通过基础流动性过滤</small></article>
+        <article class="stat-card"><span>多头观察</span><strong id="longCount" class="positive">—</strong><small>15m / 5m 方向偏多</small></article>
+        <article class="stat-card"><span>空头观察</span><strong id="shortCount" class="negative">—</strong><small>15m / 5m 方向偏空</small></article>
+        <article class="stat-card"><span>等待确认</span><strong id="waitCount">—</strong><small>接近回调区，尚无触发</small></article>
+      </section>
+
+      <section class="panel scanner-panel">
+        <div class="panel-head">
+          <div>
+            <div class="eyebrow">01 / MARKET SCANNER</div>
+            <h2>市场扫描</h2>
+          </div>
+          <div class="scanner-controls">
+            <select id="marketMode" aria-label="榜单类型">
+              <option value="gainers">涨幅榜</option>
+              <option value="losers">跌幅榜</option>
+              <option value="all">综合活跃榜</option>
+            </select>
+            <select id="candidateLimit" aria-label="扫描数量">
+              <option value="8">扫描 8 个</option>
+              <option value="12" selected>扫描 12 个</option>
+              <option value="20">扫描 20 个</option>
+            </select>
+            <label class="check-label"><input id="autoRefresh" type="checkbox"> 每60秒刷新</label>
+          </div>
+        </div>
+        <div class="filter-row">
+          <label>最低24h成交额 (USDT)
+            <select id="minVolume">
+              <option value="5000000">500万</option>
+              <option value="10000000" selected>1000万</option>
+              <option value="20000000">2000万</option>
+              <option value="50000000">5000万</option>
+            </select>
+          </label>
+          <label>最大价差
+            <select id="maxSpread">
+              <option value="0.05">0.05%</option>
+              <option value="0.1" selected>0.10%</option>
+              <option value="0.2">0.20%</option>
+              <option value="0.5">0.50%</option>
+            </select>
+          </label>
+          <span id="scanMessage" class="muted tiny">等待首次扫描</span>
+        </div>
+        <div class="table-wrap">
+          <table class="market-table">
+            <thead><tr>
+              <th>合约</th><th>最新价</th><th>24h涨跌</th><th>24h成交额</th><th>15m方向</th><th>5m状态</th><th>回调距离</th><th>信号</th>
+            </tr></thead>
+            <tbody id="marketRows"><tr><td colspan="8" class="empty-cell">点击「刷新行情」开始扫描</td></tr></tbody>
+          </table>
+        </div>
+        <div class="panel-foot muted tiny">扫描对象：正在交易的 USDT 永续合约。默认只对榜单前 N 个且通过成交额过滤的合约计算 K 线指标。</div>
+      </section>
+
+      <section class="detail-grid">
+        <article class="panel chart-panel">
+          <div class="panel-head">
+            <div>
+              <div class="eyebrow">02 / PRICE ACTION</div>
+              <h2 id="selectedSymbol">选择一个合约</h2>
+              <div id="selectedMeta" class="muted tiny">从市场扫描列表选择标的</div>
+            </div>
+            <div class="timeframe-tag">5m · EMA20</div>
+          </div>
+          <div class="chart-legend"><span><i class="legend-candle"></i> K线</span><span><i class="legend-ema"></i> EMA20</span><span id="chartPrice" class="muted">—</span></div>
+          <div class="chart-wrap"><canvas id="priceChart" width="1000" height="420" aria-label="K线图"></canvas><div id="chartEmpty" class="chart-empty">选择合约后加载K线</div></div>
+          <div id="analysisSummary" class="analysis-summary">
+            <div class="analysis-placeholder">选中合约后，这里显示趋势、EMA20回调距离、ATR和结构信号。</div>
+          </div>
+        </article>
+
+        <aside class="panel signal-panel">
+          <div class="eyebrow">03 / SETUP REVIEW</div>
+          <h2>交易条件检查</h2>
+          <div id="signalDirection" class="signal-direction neutral">尚无分析</div>
+          <div id="checkList" class="check-list">
+            <div class="check-item"><span class="check-dot"></span>等待选择合约</div>
+          </div>
+          <div class="disclaimer-box">
+            <strong>信号不是下单指令</strong>
+            <p>系统只根据已收盘K线进行规则化筛查。请自行确认结构、流动性、盘口和事件风险。</p>
+          </div>
+        </aside>
+      </section>
+
+      <section class="panel plan-panel">
+        <div class="panel-head">
+          <div>
+            <div class="eyebrow">04 / RISK & EXECUTION PLAN</div>
+            <h2>交易计划计算器</h2>
+            <p class="muted tiny">先确定失效位置，再反推仓位；杠杆只影响保证金需求，不决定单笔风险。</p>
+          </div>
+          <button id="fillFromSignal" class="btn btn-ghost" disabled>填入分析参考价</button>
+        </div>
+        <div class="plan-grid">
+          <label>账户权益 (USDT)<input id="equity" type="number" min="0" step="0.01" value="70"></label>
+          <label>单笔风险 (%)<input id="riskPct" type="number" min="0.01" max="5" step="0.05" value="0.5"></label>
+          <label>方向<select id="planSide"><option value="LONG">做多</option><option value="SHORT">做空</option></select></label>
+          <label>杠杆倍数<input id="leverage" type="number" min="1" max="125" step="1" value="5"></label>
+          <label>计划入场价<input id="entryPrice" type="number" min="0" step="any" placeholder="例如 0.01234"></label>
+          <label>止损价<input id="stopPrice" type="number" min="0" step="any" placeholder="结构失效位置"></label>
+          <label>目标止盈价<input id="targetPrice" type="number" min="0" step="any" placeholder="可选，用于计算R倍数"></label>
+          <label>往返手续费率 (%)<input id="feePct" type="number" min="0" max="2" step="0.001" value="0.10"></label>
+        </div>
+        <div class="plan-actions"><button id="calculatePlan" class="btn btn-primary">计算交易计划</button><span id="planError" class="error-text"></span></div>
+        <div id="planResult" class="plan-result empty-result">填写入场价与止损价后计算。计算结果是理论值，未包含滑点及资金费率。</div>
+        <button id="savePlan" class="btn btn-outline" disabled>保存为交易记录</button>
+      </section>
+
+      <section class="panel journal-panel">
+        <div class="panel-head">
+          <div><div class="eyebrow">05 / TRADE JOURNAL</div><h2>交易记录</h2></div>
+          <div class="journal-actions"><button id="exportCsv" class="btn btn-ghost">导出 CSV</button><button id="clearJournal" class="btn btn-danger-ghost">清空记录</button></div>
+        </div>
+        <div class="journal-stats" id="journalStats"></div>
+        <div class="table-wrap">
+          <table class="market-table journal-table">
+            <thead><tr><th>时间</th><th>合约</th><th>方向</th><th>入场</th><th>止损</th><th>计划风险</th><th>实际盈亏</th><th>备注</th><th></th></tr></thead>
+            <tbody id="journalRows"><tr><td colspan="9" class="empty-cell">暂无交易记录</td></tr></tbody>
+          </table>
+        </div>
+        <div class="journal-add">
+          <strong>补录实际交易</strong>
+          <div class="journal-form">
+            <input id="actualSymbol" placeholder="合约，如 BTCUSDT">
+            <select id="actualSide"><option value="LONG">做多</option><option value="SHORT">做空</option></select>
+            <input id="actualPnl" type="number" step="0.01" placeholder="实际盈亏 USDT">
+            <input id="actualNote" placeholder="备注（可选）">
+            <button id="addActual" class="btn btn-primary">添加记录</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="footer">
+      <span>Momentum Scalper v1.0 · 独立静态工具</span>
+      <span>数据来源：Binance USDⓈ-M 公共市场数据</span>
+      <span>不提供投资建议，不执行交易</span>
+    </footer>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
