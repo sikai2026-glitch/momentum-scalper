@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#101722">
   <meta name="description" content="Momentum Scalper - Binance USDⓈ-M 永续合约短线交易辅助工具">
-  <title>Momentum Scalper</title>
+  <title>Momentum Scalper v1.1</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -42,7 +42,9 @@
         <article class="stat-card"><span>合格候选</span><strong id="qualifiedCount">—</strong><small>通过基础流动性过滤</small></article>
         <article class="stat-card"><span>多头观察</span><strong id="longCount" class="positive">—</strong><small>15m / 5m 方向偏多</small></article>
         <article class="stat-card"><span>空头观察</span><strong id="shortCount" class="negative">—</strong><small>15m / 5m 方向偏空</small></article>
-        <article class="stat-card"><span>等待确认</span><strong id="waitCount">—</strong><small>接近回调区，尚无触发</small></article>
+        <article class="stat-card"><span>等待确认</span><strong id="waitCount">—</strong><small>已进入回调区，尚无触发</small></article>
+        <article class="stat-card stat-highlight"><span>信号确认</span><strong id="confirmedCount">—</strong><small>已收盘K线触发</small></article>
+        <article class="stat-card"><span>可执行计划</span><strong id="executableCount">—</strong><small>结构目标与风险检查通过</small></article>
       </section>
 
       <section class="panel scanner-panel">
@@ -136,14 +138,16 @@
           <button id="fillFromSignal" class="btn btn-ghost" disabled>填入分析参考价</button>
         </div>
         <div class="plan-grid">
-          <label>账户权益 (USDT)<input id="equity" type="number" min="0" step="0.01" value="70"></label>
+          <label>账户权益 (USDT)<input id="equity" type="number" min="0" step="0.01" value="50"></label>
           <label>单笔风险 (%)<input id="riskPct" type="number" min="0.01" max="5" step="0.05" value="0.5"></label>
-          <label>方向<select id="planSide"><option value="LONG">做多</option><option value="SHORT">做空</option></select></label>
+          <label>方向<select id="planSide" disabled><option value="LONG">做多</option><option value="SHORT">做空</option></select></label>
           <label>杠杆倍数<input id="leverage" type="number" min="1" max="125" step="1" value="5"></label>
-          <label>计划入场价<input id="entryPrice" type="number" min="0" step="any" placeholder="例如 0.01234"></label>
-          <label>止损价<input id="stopPrice" type="number" min="0" step="any" placeholder="结构失效位置"></label>
-          <label>目标止盈价<input id="targetPrice" type="number" min="0" step="any" placeholder="可选，用于计算R倍数"></label>
+          <label>计划入场价<input id="entryPrice" type="number" readonly min="0" step="any" placeholder="例如 0.01234"></label>
+          <label>止损价<input id="stopPrice" type="number" readonly min="0" step="any" placeholder="结构失效位置"></label>
+          <label>目标止盈价<input id="targetPrice" type="number" readonly min="0" step="any" placeholder="可选，用于计算R倍数"></label>
           <label>往返手续费率 (%)<input id="feePct" type="number" min="0" max="2" step="0.001" value="0.10"></label>
+          <label>预估往返滑点 (%)<input id="slippagePct" type="number" min="0" max="2" step="0.01" value="0.03"></label>
+          <label>最低净盈亏比 (R)<input id="minNetRR" type="number" min="0.5" max="5" step="0.1" value="1.5"></label>
         </div>
         <div class="plan-actions"><button id="calculatePlan" class="btn btn-primary">计算交易计划</button><span id="planError" class="error-text"></span></div>
         <div id="planResult" class="plan-result empty-result">填写入场价与止损价后计算。计算结果是理论值，未包含滑点及资金费率。</div>
@@ -175,12 +179,12 @@
       </section>
     </main>
     <footer class="footer">
-      <span>Momentum Scalper v1.0 · 独立静态工具</span>
+      <span>Momentum Scalper v1.1 · 独立静态工具</span>
       <span>数据来源：Binance USDⓈ-M 公共市场数据</span>
       <span>不提供投资建议，不执行交易</span>
     </footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

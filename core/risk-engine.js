@@ -1,0 +1,31 @@
+export function calculateRiskPlan({setup,equity,riskPct,leverage,feePct,slippagePct=0.03,filters={},marginUsePct=90,minNetRR=1.5}){
+  const fail=reason=>({ok:false,reason});
+  if(!setup?.ok)return fail(setup?.reason||"没有通过结构检查的交易计划");
+  if(!(equity>0&&riskPct>0&&riskPct<=5&&leverage>=1&&setup.entry>0))return fail("账户权益、风险比例、杠杆或入场价无效");
+  const side=setup.side, tick=Number(filters.tickSize||0);
+  const floorTick=v=>tick>0?Math.floor((v+1e-12)/tick)*tick:v;
+  const ceilTick=v=>tick>0?Math.ceil((v-1e-12)/tick)*tick:v;
+  const entry=tick>0?Math.round(setup.entry/tick)*tick:setup.entry;
+  const stop=side==="LONG"?floorTick(setup.stop):ceilTick(setup.stop);
+  const target=side==="LONG"?floorTick(setup.target):ceilTick(setup.target);
+  const adverse=side==="LONG"?(stop<entry&&target>entry):(stop>entry&&target<entry);
+  if(!adverse)return fail("按交易所价格精度取整后，入场/止损/止盈关系无效");
+  const riskBudget=equity*riskPct/100,feeRate=feePct/100,slipRate=slippagePct/100;
+  const stopFraction=Math.abs(entry-stop)/entry,costFraction=feeRate+slipRate;
+  const notional=riskBudget/(stopFraction+costFraction);
+  const qtyStep=Number(filters.qtyStep||0),minQty=Number(filters.minQty||0),maxQty=Number(filters.maxQty||Infinity),minNotional=Number(filters.minNotional||0);
+  const floorStep=(v,step)=>step>0?Math.floor((v+1e-12)/step)*step:v;
+  let quantity=floorStep(notional/entry,qtyStep);
+  if(qtyStep>0)quantity=Number(quantity.toFixed(Math.min(12,Math.max(0,String(qtyStep).split(".")[1]?.length||0))));
+  if(quantity<minQty)return fail(`计算数量低于交易所最小数量 ${minQty}`);
+  if(quantity>maxQty)quantity=floorStep(maxQty,qtyStep);
+  const actualNotional=quantity*entry;
+  if(actualNotional<minNotional)return fail(`名义价值 ${actualNotional.toFixed(4)} 低于交易所最小名义价值 ${minNotional}`);
+  const margin=actualNotional/leverage,marginCap=equity*marginUsePct/100;
+  if(margin>marginCap)return fail(`保证金需求 ${margin.toFixed(2)} USDT 超过可用预算 ${marginCap.toFixed(2)} USDT`);
+  const grossStop=actualNotional*stopFraction,fees=actualNotional*feeRate,slippage=actualNotional*slipRate,netLoss=grossStop+fees+slippage;
+  if(netLoss>riskBudget+1e-8)return fail(`数量取整后最大估算亏损 ${netLoss.toFixed(4)} 超过风险预算 ${riskBudget.toFixed(4)}`);
+  const rewardFraction=Math.abs(target-entry)/entry,grossProfit=actualNotional*rewardFraction,netProfit=grossProfit-fees-slippage,netRR=netLoss>0?netProfit/netLoss:0;
+  if(netRR<minNetRR)return fail(`按交易所精度取整后净盈亏比 ${netRR.toFixed(2)}R 低于最低要求 ${minNetRR.toFixed(2)}R`);
+  return {ok:true,side,entry,stop,target,quantity,notional:actualNotional,margin,riskBudget,netLoss,fees,slippage,netProfit,netRR,leverage,stopDistancePct:stopFraction*100,marginCap};
+}
